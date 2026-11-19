@@ -1,0 +1,134 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- 单色透明玻璃色板：中性玻璃 + 白墨分层，不使用彩色、渐变与阴影。 -->
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#D908090A" />
+    <SolidColorBrush x:Key="InkPrimaryBrush" Color="#F2F2F0" />
+    <SolidColorBrush x:Key="InkSecondaryBrush" Color="#C6C6CB" />
+    <SolidColorBrush x:Key="InkTertiaryBrush" Color="#A9A9AE" />
+    <SolidColorBrush x:Key="HairlineBrush" Color="#12FFFFFF" />
+
+    <!-- 数字用 Bahnschrift，界面文案用系统中文黑体。 -->
+    <FontFamily x:Key="DisplayFont">Bahnschrift Light, Bahnschrift, Segoe UI</FontFamily>
+    <FontFamily x:Key="MetaFont">Bahnschrift, Segoe UI</FontFamily>
+    <FontFamily x:Key="TextFont">Microsoft YaHei UI</FontFamily>
+
+    <Style x:Key="CloseButtonStyle" TargetType="Button">
+        <Setter Property="Width" Value="18" />
+        <Setter Property="Height" Value="18" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Focusable" Value="False" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border Background="Transparent">
+                        <Path x:Name="Glyph" Data="M0,0 L6,6 M6,0 L0,6"
+                              Stroke="{StaticResource InkSecondaryBrush}" StrokeThickness="1"
+                              StrokeStartLineCap="Square" StrokeEndLineCap="Square"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Glyph" Property="Stroke" Value="{StaticResource InkPrimaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="Glyph" Property="Opacity" Value="0.5" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 弹出菜单：与主面板同源的透明玻璃，无描边、无雾层，用左侧刻线表达悬浮。 -->
+    <Style TargetType="ContextMenu">
+        <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+        <Setter Property="Padding" Value="6" />
+        <Setter Property="MinWidth" Value="180" />
+        <Setter Property="HasDropShadow" Value="False" />
+        <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContextMenu">
+                    <Border Background="{TemplateBinding Background}"
+                            CornerRadius="12"
+                            SnapsToDevicePixels="True">
+                        <Grid>
+                            <!-- 菜单需要比表盘更高的文字对比，玻璃上再压一层薄暗面。 -->
+                            <Border Background="#6608090A"
+                                    CornerRadius="12"
+                                    IsHitTestVisible="False" />
+                            <ItemsPresenter Margin="{TemplateBinding Padding}" />
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="MenuItem">
+        <Setter Property="Foreground" Value="#BDBDC1" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="MenuItem">
+                    <Border x:Name="Row" Height="30" Background="Transparent" SnapsToDevicePixels="True">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="24" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="14" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- 可切换项保留一个刻线方孔，选中时点亮为实心方灯。 -->
+                            <Border x:Name="Socket" Grid.Column="0"
+                                    Width="4" Height="4" Margin="10,0,0,0"
+                                    BorderBrush="{StaticResource InkSecondaryBrush}" BorderThickness="1"
+                                    HorizontalAlignment="Left" VerticalAlignment="Center"
+                                    Opacity="0.55" Visibility="Collapsed" />
+                            <Rectangle x:Name="Lamp" Grid.Column="0"
+                                       Width="4" Height="4" Margin="10,0,0,0"
+                                       Fill="{StaticResource InkPrimaryBrush}"
+                                       HorizontalAlignment="Left" VerticalAlignment="Center"
+                                       Visibility="Collapsed" />
+
+                            <TextBlock x:Name="Label" Grid.Column="1"
+                                       Text="{TemplateBinding Header}"
+                                       Foreground="{TemplateBinding Foreground}"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsCheckable" Value="True">
+                            <Setter TargetName="Socket" Property="Visibility" Value="Visible" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Socket" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="Lamp" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="Label" Property="Foreground" Value="#FFFFFF" />
+                        </Trigger>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="Label" Property="Foreground" Value="#FFFFFF" />
+                            <Setter TargetName="Socket" Property="Opacity" Value="1" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="Label" Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="Separator">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Separator">
+                    <Rectangle Height="1" Margin="8,5" Fill="#18FFFFFF" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

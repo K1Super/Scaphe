@@ -1,0 +1,110 @@
+<Window x:Class="Scaphe.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Scaphe"
+        Title="Scaphe"
+        Width="300" Height="172"
+        WindowStyle="None"
+        AllowsTransparency="False"
+        Background="#0B0C0D"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        WindowStartupLocation="Manual"
+        Topmost="True"
+        FontFamily="{StaticResource TextFont}"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        RenderOptions.ClearTypeHint="Enabled"
+        TextOptions.TextRenderingMode="ClearType"
+        TextOptions.TextFormattingMode="Display">
+
+    <Window.Resources>
+        <Style x:Key="MicroLabel" TargetType="{x:Type local:TrackedText}">
+            <Setter Property="FontFamily" Value="{StaticResource MetaFont}" />
+            <Setter Property="FontSize" Value="9" />
+            <Setter Property="Tracking" Value="1.1" />
+            <Setter Property="Foreground" Value="{StaticResource InkTertiaryBrush}" />
+        </Style>
+    </Window.Resources>
+
+    <!-- 无边框玻璃：GPU 抓屏直接铺满窗口，玻璃与桌面像素一一对应。 -->
+    <Border x:Name="Card"
+            CornerRadius="0"
+            Background="#B308090A"
+            MouseLeftButtonDown="Card_MouseLeftButtonDown"
+            MouseLeftButtonUp="Card_MouseLeftButtonUp"
+            MouseMove="Card_MouseMove"
+            LostMouseCapture="Card_LostMouseCapture"
+            MouseRightButtonUp="Card_MouseRightButtonUp"
+            MouseEnter="Card_MouseEnter"
+            MouseLeave="Card_MouseLeave">
+        <Grid x:Name="ClockContent" Margin="18,15" Opacity="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="16" />
+                <RowDefinition Height="6" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="6" />
+                <RowDefinition Height="1" />
+                <RowDefinition Height="6" />
+                <RowDefinition Height="16" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="12" />
+            </Grid.RowDefinitions>
+
+            <!-- 顶部标识栏：左侧定位标记与名称，右侧时区标签在悬浮时让位给关闭键。 -->
+            <Grid Grid.Row="0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Rectangle x:Name="StatusMark"
+                               Width="4" Height="4" Margin="0,0,8,0"
+                               Stroke="{StaticResource InkTertiaryBrush}" StrokeThickness="1"
+                               Opacity="0.7" />
+                    <TextBlock Text="中国标准时间" FontSize="10"
+                               Foreground="{StaticResource InkSecondaryBrush}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+
+                <Grid HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <local:TrackedText x:Name="ZoneText"
+                                       Text="UTC+08:00"
+                                       Style="{StaticResource MicroLabel}"
+                                       VerticalAlignment="Center" />
+                    <Button x:Name="CloseButton"
+                            Style="{StaticResource CloseButtonStyle}"
+                            Opacity="0" IsHitTestVisible="False"
+                            HorizontalAlignment="Right" VerticalAlignment="Center"
+                            Click="CloseButton_Click" />
+                </Grid>
+            </Grid>
+
+            <TextBlock x:Name="TimeText" Grid.Row="2"
+                       VerticalAlignment="Center"
+                       FontFamily="{StaticResource DisplayFont}"
+                       FontWeight="Light" FontSize="54"
+                       Foreground="{StaticResource InkPrimaryBrush}"
+                       Typography.NumeralAlignment="Tabular"
+                       TextOptions.TextFormattingMode="Ideal">
+                <Run x:Name="HourRun" Text="00" /><Run Text=":" Foreground="#52F2F2F0" /><Run x:Name="MinuteRun" Text="00" /><Run Text=":" Foreground="#52F2F2F0" /><Run x:Name="SecondRun" Text="00" Foreground="#C2C2C7" />
+            </TextBlock>
+
+            <Grid Grid.Row="4">
+                <Rectangle Height="1" Fill="{StaticResource HairlineBrush}" VerticalAlignment="Center" />
+                <Rectangle Width="22" Height="1" Fill="#26FFFFFF"
+                           HorizontalAlignment="Left" VerticalAlignment="Center" />
+            </Grid>
+
+            <Grid Grid.Row="6">
+                <local:TrackedText x:Name="DateText"
+                                   FontFamily="{StaticResource MetaFont}"
+                                   FontSize="11" Tracking="0.7"
+                                   Foreground="{StaticResource InkSecondaryBrush}"
+                                   VerticalAlignment="Center" />
+                <TextBlock x:Name="WeekdayText" FontSize="11"
+                           Foreground="{StaticResource InkSecondaryBrush}"
+                           HorizontalAlignment="Right" VerticalAlignment="Center" />
+            </Grid>
+
+            <local:SecondScale x:Name="Scale" Grid.Row="8" Height="12" VerticalAlignment="Bottom" />
+        </Grid>
+    </Border>
+</Window>
