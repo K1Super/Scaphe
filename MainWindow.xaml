@@ -3,10 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:Scaphe"
         Title="Scaphe"
+        Icon="/Assets/Scaphe.ico"
         Width="300" Height="172"
         WindowStyle="None"
-        AllowsTransparency="False"
-        Background="#0B0C0D"
+        AllowsTransparency="True"
+        Background="Transparent"
         ResizeMode="NoResize"
         ShowInTaskbar="False"
         ShowActivated="False"
@@ -15,8 +16,7 @@
         FontFamily="{StaticResource TextFont}"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
-        RenderOptions.ClearTypeHint="Enabled"
-        TextOptions.TextRenderingMode="ClearType"
+        TextOptions.TextRenderingMode="Grayscale"
         TextOptions.TextFormattingMode="Display">
 
     <Window.Resources>
@@ -28,10 +28,11 @@
         </Style>
     </Window.Resources>
 
-    <!-- 无边框玻璃：GPU 抓屏直接铺满窗口，玻璃与桌面像素一一对应。 -->
+    <!-- 无边框玻璃：分层窗口逐像素透明，桌面与动态内容由合成器实时呈现，进程内不抓屏。
+         1/255 暗面肉眼不可见，但让透明区域保持可命中，否则点击会穿透到下层窗口。 -->
     <Border x:Name="Card"
             CornerRadius="0"
-            Background="#B308090A"
+            Background="#01000000"
             MouseLeftButtonDown="Card_MouseLeftButtonDown"
             MouseLeftButtonUp="Card_MouseLeftButtonUp"
             MouseMove="Card_MouseMove"
@@ -39,7 +40,7 @@
             MouseRightButtonUp="Card_MouseRightButtonUp"
             MouseEnter="Card_MouseEnter"
             MouseLeave="Card_MouseLeave">
-        <Grid x:Name="ClockContent" Margin="18,15" Opacity="0">
+        <Grid x:Name="ClockContent" Margin="18,15" Opacity="0.94">
             <Grid.RowDefinitions>
                 <RowDefinition Height="16" />
                 <RowDefinition Height="6" />
@@ -52,17 +53,11 @@
                 <RowDefinition Height="12" />
             </Grid.RowDefinitions>
 
-            <!-- 顶部标识栏：左侧定位标记与名称，右侧时区标签在悬浮时让位给关闭键。 -->
+            <!-- 顶部标识栏：左侧名称，右侧时区标签在悬浮时让位给关闭键。 -->
             <Grid Grid.Row="0">
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Rectangle x:Name="StatusMark"
-                               Width="4" Height="4" Margin="0,0,8,0"
-                               Stroke="{StaticResource InkTertiaryBrush}" StrokeThickness="1"
-                               Opacity="0.7" />
-                    <TextBlock Text="中国标准时间" FontSize="10"
-                               Foreground="{StaticResource InkSecondaryBrush}"
-                               VerticalAlignment="Center" />
-                </StackPanel>
+                <TextBlock Text="中国标准时间" FontSize="10"
+                           Foreground="{StaticResource InkSecondaryBrush}"
+                           VerticalAlignment="Center" />
 
                 <Grid HorizontalAlignment="Right" VerticalAlignment="Center">
                     <local:TrackedText x:Name="ZoneText"

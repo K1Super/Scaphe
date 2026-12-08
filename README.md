@@ -5,7 +5,7 @@ Scaphe 是一个 Windows 桌面悬浮钟，以无边框玻璃卡片显示中国�
 ## 功能
 
 - 以 NTP 为主、HTTP 时间接口为辅校准北京时间，不依赖系统本地时间
-- GPU 桌面抓取生成玻璃背景，保持原始像素，无模糊与高光压缩
+- 分层窗口透明玻璃底，桌面与动态壁纸由系统合成器实时透出，无抓屏与逐帧纹理开销
 - 自定义拖拽循环，拖动过程中背景与窗口位置保持同一渲染节拍
 - 秒刻度带、等宽数字、字距控制的刻度盘式排版
 - 托盘常驻、窗口隐藏与唤回、始终置顶、开机自动启动
@@ -48,8 +48,6 @@ Scaphe 是一个 Windows 桌面悬浮钟，以无边框玻璃卡片显示中国�
 ```
 App.xaml / App.xaml.cs        应用入口、单实例与进程信号
 MainWindow.xaml / .cs         悬浮窗界面与交互
-GpuGlass.cs                   DXGI Desktop Duplication + D3D11/D3D9Ex 玻璃底
-GlassBackdrop.cs              静止与拖动阶段的桌面像素取景
 TimeService.cs                NTP / HTTP 时间校准
 SecondScale.cs                秒刻度带
 TrackedText.cs                固定字距标签
@@ -64,7 +62,7 @@ scripts/build.ps1             发布与打包脚本
 
 ## 实现要点
 
-- 主窗口使用非分层 GPU 窗口配合 `D3DImage`，避免 WPF 分层窗口强制软件渲染
-- 通过 `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` 将窗口排除出捕获，防止玻璃抓到自身
+- 主窗口使用分层窗口逐像素透明，玻璃背景由系统合成器实时生成，进程内不抓屏
+- 动态壁纸与视频按自身节拍播放，浮窗只绘制文字与刻度，不参与背景像素处理
 - 拖动使用自定义鼠标捕获循环，不使用系统 `DragMove` 模态移动
 - 时间显示固定按 UTC+8 输出，网络不可用时保留上一次校准偏差

@@ -1,12 +1,12 @@
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
 using ContextMenu = System.Windows.Controls.ContextMenu;
@@ -21,6 +21,7 @@ public partial class MainWindow : Window
 {
     private const double EdgeMargin = 28;
 
+    private static readonly int TaskbarCreatedMessage = RegisterWindowMessage("TaskbarCreated");
 
     private static readonly string[] Weekdays =
     {
@@ -30,7 +31,6 @@ public partial class MainWindow : Window
     private readonly Settings _settings;
     private readonly TrayService _tray;
     private readonly DispatcherTimer _timer;
-    private readonly DispatcherTimer _glassTimer;
     private readonly ContextMenu _menu;
     private readonly MenuItem _visibilityItem = new() { Header = "隐藏悬浮窗" };
     private readonly MenuItem _topmostItem = new() { Header = "始终置顶", IsCheckable = true };
@@ -38,12 +38,8 @@ public partial class MainWindow : Window
 
     private int _lastSecond = -1;
     private DateTime _lastDate = DateTime.MinValue;
-    private bool _glassCapturing;
     private bool _dragging;
-    private bool _gpuActive;
     private Point _dragOffset;
-    private GpuGlass? _gpuGlass;
-    private GlassBackdrop.GlassMap? _dragMap;
 
     public MainWindow()
     {
@@ -57,13 +53,10 @@ public partial class MainWindow : Window
         _tray.MenuRequested += ShowMenu;
 
         _menu = CreateMenu();
-        _menu.Opened += (_, _) => UpdateMenuGlass();
 
         RestorePosition();
         UpdateClock();
         RefreshState();
-
-        _ = Task.Run(RunTimeSyncAsync);
 
         _timer = new DispatcherTimer(DispatcherPriority.Normal, Dispatcher)
         {
@@ -71,129 +64,53 @@ public partial class MainWindow : Window
         };
         _timer.Tick += (_, _) => UpdateClock();
 
-        _glassTimer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher)
+        Loaded += (_, _) => StartClock();
+        IsVisibleChanged += (_, _) =>
         {
-            Interval = TimeSpan.FromMilliseconds(500)
+            RefreshState();
+            if (IsVisible)
+            {
+                // 显示器拓扑可能在隐藏期间变化，恢复显示时先把窗口拉回可用屏幕。
+                ClampToScreen();
+                StartClock();
+            }
+            else
+            {
+                // 隐藏后窗口不再呈现，停止计时避免空转占用渲染与电源预算。
+                _timer.Stop();
+            }
         };
-        _glassTimer.Tick += (_, _) => UpdateGlass();
-
-        Loaded += (_, _) =>
-        {
-            _timer.Start();
-            _glassTimer.Start();
-        };
-        LocationChanged += (_, _) => _gpuGlass?.NotifyMoved();
-        IsVisibleChanged += (_, _) => RefreshState();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-
-        IntPtr handle = new WindowInteropHelper(this).Handle;
-
-        // 窗口一创建就从抓屏中排除，启动阶段的底板快照也不会把时钟自己拍进去。
-        try
+        if (PresentationSource.FromVisual(this) is HwndSource source)
         {
-            GpuGlass.ExcludeFromCapture(handle);
+            source.AddHook(WndProc);
         }
-        catch (Exception)
-        {
-            // GPU 初始化会再次尝试；失败时退回 CPU 底板。
-        }
-
-        // 首次玻璃底在窗口绘制前同步取好，避免启动时闪出一块深色底板。
-        var glass = GlassBackdrop.Capture(handle);
-        if (glass is not null)
-        {
-            Card.Background = glass;
-        }
-
-        var gpu = GpuGlass.TryCreate(this);
-        if (gpu is not null)
-        {
-            _gpuGlass = gpu;
-            gpu.ImageChanged += (_, _) => ActivateGpuGlass(gpu);
-        }
-    }
-
-    private void ActivateGpuGlass(GpuGlass gpu)
-    {
-        if (!ReferenceEquals(_gpuGlass, gpu) || gpu.Image is null)
-        {
-            return;
-        }
-
-        if (!_gpuActive)
-        {
-            _gpuActive = true;
-            // GPU 接管后不再需要 CPU 截图兜底，停掉定时器与快照路径。
-            _glassTimer.Stop();
-        }
-
-        Card.Background = new ImageBrush(gpu.Image) { Stretch = Stretch.Fill };
     }
 
     protected override void OnContentRendered(EventArgs e)
     {
         base.OnContentRendered(e);
-        AnimateOpacity(ClockContent, 1.0, 220);
+        AnimateOpacity(ClockContent, 1.0, 100);
+
+        // 首帧完成后再同步时间，避免网络初始化与窗口呈现争用启动资源。
+        _ = Task.Run(RunTimeSyncAsync);
     }
 
     protected override void OnClosing(CancelEventArgs e)
     {
         _timer.Stop();
-        _glassTimer.Stop();
-        Card.Background = null;
-        _gpuGlass?.Dispose();
-        _gpuGlass = null;
+        if (PresentationSource.FromVisual(this) is HwndSource source)
+        {
+            source.RemoveHook(WndProc);
+        }
+
         SavePosition();
         _tray.Dispose();
         base.OnClosing(e);
-    }
-
-    private async void UpdateGlass()
-    {
-        if (!IsVisible || _menu.IsOpen || _glassCapturing || _dragging || _gpuActive)
-        {
-            return;
-        }
-
-        _glassCapturing = true;
-        try
-        {
-            IntPtr handle = new WindowInteropHelper(this).Handle;
-            var glass = await Task.Run(() => GlassBackdrop.Capture(handle));
-            if (glass is not null && !_dragging)
-            {
-                Card.Background = glass;
-            }
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException)
-        {
-            // 窗口正在关闭或句柄失效时放弃这一帧玻璃。
-        }
-        finally
-        {
-            _glassCapturing = false;
-        }
-    }
-
-    private void UpdateMenuGlass()
-    {
-        if (PresentationSource.FromVisual(_menu) is not HwndSource source)
-        {
-            return;
-        }
-
-        var glass = GlassBackdrop.Capture(source.Handle);
-        if (glass is null)
-        {
-            _menu.ClearValue(System.Windows.Controls.Control.BackgroundProperty);
-            return;
-        }
-
-        _menu.Background = glass;
     }
 
     /// <summary>从托盘或重复启动唤醒时，把窗口带回前台。</summary>
@@ -210,8 +127,8 @@ public partial class MainWindow : Window
             WindowState = WindowState.Normal;
         }
 
+        ClampToScreen();
         Activate();
-        UpdateGlass();
     }
 
     private ContextMenu CreateMenu()
@@ -228,7 +145,6 @@ public partial class MainWindow : Window
         menu.Items.Add(_visibilityItem);
         menu.Items.Add(_topmostItem);
         menu.Items.Add(_autoStartItem);
-        menu.Items.Add(new Separator());
         menu.Items.Add(exitItem);
         return menu;
     }
@@ -246,13 +162,27 @@ public partial class MainWindow : Window
 
     private static async Task RunTimeSyncAsync()
     {
-        await TimeService.SyncAsync().ConfigureAwait(false);
+        var interval = TimeSpan.FromMinutes(30);
+        var retryInterval = TimeSpan.FromMinutes(2);
+        TimeSpan delay = TimeSpan.Zero;
 
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(30));
-        while (await timer.WaitForNextTickAsync().ConfigureAwait(false))
+        while (true)
         {
-            await TimeService.SyncAsync().ConfigureAwait(false);
+            if (delay > TimeSpan.Zero)
+            {
+                await Task.Delay(delay).ConfigureAwait(false);
+            }
+
+            // 开机自启时网络往往尚未就绪，失败后缩短重试间隔，成功后回到常规周期。
+            bool synced = await TimeService.SyncAsync().ConfigureAwait(false);
+            delay = synced ? interval : retryInterval;
         }
+    }
+
+    private void StartClock()
+    {
+        UpdateClock();
+        _timer.Start();
     }
 
     private void UpdateClock()
@@ -283,9 +213,18 @@ public partial class MainWindow : Window
     private void RestorePosition()
     {
         Rect workArea = SystemParameters.WorkArea;
-        double left = _settings.Left ?? workArea.Right - Width - EdgeMargin;
-        double top = _settings.Top ?? workArea.Top + EdgeMargin;
+        Left = _settings.Left ?? workArea.Right - Width - EdgeMargin;
+        Top = _settings.Top ?? workArea.Top + EdgeMargin;
+        ClampToScreen();
+    }
 
+    private void ClampToScreen()
+    {
+        (Left, Top) = ClampToBounds(Left, Top);
+    }
+
+    private (double Left, double Top) ClampToBounds(double left, double top)
+    {
         var screen = new Rect(
             SystemParameters.VirtualScreenLeft,
             SystemParameters.VirtualScreenTop,
@@ -293,11 +232,9 @@ public partial class MainWindow : Window
             SystemParameters.VirtualScreenHeight);
 
         // 保证窗口至少有可抓取的区域落在屏幕内，避免显示器变更后窗口彻底丢失。
-        left = Math.Clamp(left, screen.Left - Width + 72, screen.Right - 72);
-        top = Math.Clamp(top, screen.Top, screen.Bottom - 44);
-
-        Left = Math.Round(left);
-        Top = Math.Round(top);
+        return (
+            Math.Round(Math.Clamp(left, screen.Left - Width + 72, screen.Right - 72)),
+            Math.Round(Math.Clamp(top, screen.Top, screen.Bottom - 44)));
     }
 
     private void SavePosition()
@@ -350,7 +287,6 @@ public partial class MainWindow : Window
             Show();
             ResetHoverState();
             Activate();
-            UpdateGlass();
         }
     }
 
@@ -367,17 +303,6 @@ public partial class MainWindow : Window
         {
             _dragging = false;
             return;
-        }
-
-        if (!_gpuActive)
-        {
-            IntPtr handle = new WindowInteropHelper(this).Handle;
-            _dragMap = GlassBackdrop.CaptureVirtualScreen(handle);
-            if (_dragMap is not null)
-            {
-                Card.Background = _dragMap.Brush;
-                UpdateDragGlass();
-            }
         }
 
         e.Handled = true;
@@ -397,42 +322,11 @@ public partial class MainWindow : Window
             screen = compositionTarget.TransformFromDevice.Transform(screen);
         }
 
-        var work = new Rect(
-            SystemParameters.VirtualScreenLeft,
-            SystemParameters.VirtualScreenTop,
-            SystemParameters.VirtualScreenWidth,
-            SystemParameters.VirtualScreenHeight);
-
-        Left = Math.Clamp(
-            Math.Round(screen.X - _dragOffset.X),
-            work.Left - Width + 72,
-            work.Right - 72);
-        Top = Math.Clamp(
-            Math.Round(screen.Y - _dragOffset.Y),
-            work.Top,
-            work.Bottom - 44);
-
-        UpdateDragGlass();
-    }
-
-    private void UpdateDragGlass()
-    {
-        if (_dragMap is null)
-        {
-            return;
-        }
-
-        IntPtr handle = new WindowInteropHelper(this).Handle;
-        if (!GlassBackdrop.TryGetWindowRect(handle, out Rect rect))
-        {
-            return;
-        }
-
-        _dragMap.UpdateViewbox(
-            (int)Math.Round(rect.X),
-            (int)Math.Round(rect.Y),
-            (int)Math.Round(rect.Width),
-            (int)Math.Round(rect.Height));
+        (double left, double top) = ClampToBounds(
+            screen.X - _dragOffset.X,
+            screen.Y - _dragOffset.Y);
+        Left = left;
+        Top = top;
     }
 
     private void Card_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
@@ -454,13 +348,8 @@ public partial class MainWindow : Window
     private void EndDrag()
     {
         _dragging = false;
-        _dragMap = null;
         Card.ReleaseMouseCapture();
         SavePosition();
-        if (!_gpuActive)
-        {
-            UpdateGlass();
-        }
     }
 
     private void Card_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
@@ -473,7 +362,6 @@ public partial class MainWindow : Window
     {
         AnimateOpacity(CloseButton, 1.0, 130);
         AnimateOpacity(ZoneText, 0.0, 130);
-        AnimateOpacity(StatusMark, 1.0, 150);
         CloseButton.IsHitTestVisible = true;
     }
 
@@ -481,7 +369,6 @@ public partial class MainWindow : Window
     {
         AnimateOpacity(CloseButton, 0.0, 160);
         AnimateOpacity(ZoneText, 1.0, 160);
-        AnimateOpacity(StatusMark, 0.7, 200);
         CloseButton.IsHitTestVisible = false;
     }
 
@@ -498,7 +385,6 @@ public partial class MainWindow : Window
     {
         SetOpacityImmediately(CloseButton, 0);
         SetOpacityImmediately(ZoneText, 1);
-        SetOpacityImmediately(StatusMark, 0.7);
         CloseButton.IsHitTestVisible = false;
     }
 
@@ -507,6 +393,20 @@ public partial class MainWindow : Window
         element.BeginAnimation(OpacityProperty, null);
         element.Opacity = value;
     }
+
+    /// <summary>资源管理器重启会清空通知区域，收到系统广播后恢复托盘图标。</summary>
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (TaskbarCreatedMessage != 0 && msg == TaskbarCreatedMessage)
+        {
+            _tray.RestoreIcon();
+        }
+
+        return IntPtr.Zero;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern int RegisterWindowMessage(string lpString);
 
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
 }

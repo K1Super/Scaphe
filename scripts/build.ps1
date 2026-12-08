@@ -10,7 +10,6 @@ Set-Location -LiteralPath $root
 $project = Join-Path $root 'Scaphe.csproj'
 $artifacts = Join-Path $root 'artifacts'
 $publishDir = Join-Path $artifacts 'publish\win-x64'
-$portablePublishDir = Join-Path $artifacts 'portable'
 $dist = Join-Path $root 'dist'
 $portableDir = Join-Path $dist 'portable'
 
@@ -19,7 +18,7 @@ if (Test-Path -LiteralPath $dist) {
         Remove-Item -Force
 }
 
-foreach ($path in @($publishDir, $portablePublishDir, $portableDir)) {
+foreach ($path in @($publishDir, $portableDir)) {
     if (Test-Path -LiteralPath $path) {
         Remove-Item -LiteralPath $path -Recurse -Force
     }
@@ -33,11 +32,10 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "==> Publishing portable single-file app"
-& dotnet publish $project -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o $portablePublishDir
+& dotnet publish $project -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o $portableDir
 if ($LASTEXITCODE -ne 0) {
     throw "dotnet publish (portable) failed with exit code $LASTEXITCODE"
 }
-Copy-Item -LiteralPath (Join-Path $portablePublishDir 'Scaphe.exe') -Destination (Join-Path $portableDir 'Scaphe.exe') -Force
 
 $installerPath = $null
 if (-not $SkipInstaller) {

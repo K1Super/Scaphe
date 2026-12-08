@@ -31,8 +31,6 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        System.Windows.Forms.Application.EnableVisualStyles();
-
         base.OnStartup(e);
 
         _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
@@ -92,9 +90,9 @@ public partial class App : System.Windows.Application
             using EventWaitHandle signal = EventWaitHandle.OpenExisting(ShowEventName);
             signal.Set();
         }
-        catch (WaitHandleCannotBeOpenedException)
+        catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or UnauthorizedAccessException)
         {
-            // 已有实例尚未创建信号时，本次启动直接退出。
+            // 已有实例尚未创建信号，或跨权限访问被拒绝时，本次启动直接退出。
         }
     }
 

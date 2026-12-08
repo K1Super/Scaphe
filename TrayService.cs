@@ -1,6 +1,5 @@
 using System.Drawing;
-using System.Drawing.Drawing2D;
-using System.Runtime.InteropServices;
+using System.IO;
 using System.Windows.Forms;
 
 namespace Scaphe;
@@ -11,8 +10,6 @@ namespace Scaphe;
 /// </summary>
 internal sealed class TrayService : IDisposable
 {
-    private static readonly Color IconInk = Color.FromArgb(255, 242, 242, 240);
-
     private readonly NotifyIcon _notifyIcon;
     private readonly Icon _icon;
 
@@ -47,6 +44,13 @@ internal sealed class TrayService : IDisposable
         };
     }
 
+    /// <summary>通知区域重建后重新挂载图标；窗口隐藏时托盘是唯一入口。</summary>
+    public void RestoreIcon()
+    {
+        _notifyIcon.Visible = false;
+        _notifyIcon.Visible = true;
+    }
+
     public void Dispose()
     {
         _notifyIcon.Visible = false;
@@ -56,42 +60,10 @@ internal sealed class TrayService : IDisposable
 
     private static Icon CreateIcon()
     {
-        using var bitmap = new Bitmap(32, 32);
-        using (Graphics graphics = Graphics.FromImage(bitmap))
-        {
-            graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            graphics.Clear(Color.Transparent);
+        using Stream stream = System.Windows.Application.GetResourceStream(
+            new Uri("pack://application:,,,/Assets/Scaphe.ico"))?.Stream
+            ?? throw new InvalidOperationException("找不到应用图标资源");
 
-            using var disc = new SolidBrush(Color.FromArgb(255, 12, 12, 13));
-            graphics.FillEllipse(disc, 1f, 1f, 30f, 30f);
-
-            using var ring = new Pen(IconInk, 1.7f);
-            graphics.DrawEllipse(ring, 4.8f, 4.8f, 22.4f, 22.4f);
-
-            using var hand = new Pen(IconInk, 1.7f)
-            {
-                StartCap = LineCap.Round,
-                EndCap = LineCap.Round
-            };
-            graphics.DrawLine(hand, 16f, 16f, 16f, 8.6f);
-            graphics.DrawLine(hand, 16f, 16f, 21f, 18.4f);
-
-            using var center = new SolidBrush(IconInk);
-            graphics.FillEllipse(center, 14.6f, 14.6f, 2.8f, 2.8f);
-        }
-
-        IntPtr handle = bitmap.GetHicon();
-        try
-        {
-            using Icon temporary = Icon.FromHandle(handle);
-            return (Icon)temporary.Clone();
-        }
-        finally
-        {
-            DestroyIcon(handle);
-        }
+        return new Icon(stream);
     }
-
-    [DllImport("user32.dll", SetLastError = true)]
-    private static extern bool DestroyIcon(IntPtr handle);
 }

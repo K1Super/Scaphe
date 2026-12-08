@@ -43,7 +43,7 @@ internal static class TimeService
             .AddTicks(Interlocked.Read(ref _offsetTicks))
             .ToOffset(ChinaOffset);
 
-    public static async Task SyncAsync()
+    public static async Task<bool> SyncAsync()
     {
         try
         {
@@ -53,12 +53,15 @@ internal static class TimeService
             if (offset is { } value && Math.Abs(value.TotalDays) < 3650)
             {
                 Interlocked.Exchange(ref _offsetTicks, value.Ticks);
+                return true;
             }
         }
         catch
         {
             // 网络不可用时保留本机时钟，下一次同步继续尝试。
         }
+
+        return false;
     }
 
     private static async Task<TimeSpan?> TryNtpAsync()
@@ -83,6 +86,15 @@ internal static class TimeService
 
                 byte[] buffer = result.Buffer;
                 if (buffer.Length < 48)
+                {
+                    continue;
+                }
+
+                // 只接受已同步的服务器应答：模式 4 为服务器，LI=3 与 stratum 0/16 表示时间不可信。
+                byte leapIndicator = (byte)(buffer[0] >> 6);
+                byte mode = (byte)(buffer[0] & 0x7);
+                byte stratum = buffer[1];
+                if (mode != 4 || leapIndicator == 3 || stratum is 0 or > 15)
                 {
                     continue;
                 }
@@ -147,7 +159,11 @@ internal static class TimeService
                 {
                     string body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                     using JsonDocument json = JsonDocument.Parse(body);
-                    if (json.RootElement.TryGetProperty("data", out JsonElement data) &&
+                    JsonElement root = json.RootElement;
+                    // 先确认结构类型再取值：对非对象调用 TryGetProperty 会抛异常并中断后续时间源。
+                    if (root.ValueKind == JsonValueKind.Object &&
+                        root.TryGetProperty("data", out JsonElement data) &&
+                        data.ValueKind == JsonValueKind.Object &&
                         data.TryGetProperty("t", out JsonElement t) &&
                         TryGetUnixMilliseconds(t, out long milliseconds))
                     {

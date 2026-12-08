@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- 单色透明玻璃色板：中性玻璃 + 白墨分层，不使用彩色、渐变与阴影。 -->
-    <SolidColorBrush x:Key="SurfaceBrush" Color="#D908090A" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#F00C0D0F" />
     <SolidColorBrush x:Key="InkPrimaryBrush" Color="#F2F2F0" />
     <SolidColorBrush x:Key="InkSecondaryBrush" Color="#C6C6CB" />
     <SolidColorBrush x:Key="InkTertiaryBrush" Color="#A9A9AE" />
@@ -40,28 +40,26 @@
         </Setter>
     </Style>
 
-    <!-- 弹出菜单：与主面板同源的透明玻璃，无描边、无雾层，用左侧刻线表达悬浮。 -->
+    <!-- 弹出菜单：紧凑暗色玻璃，单层底色加发丝描边，不叠加阴影与雾层。 -->
     <Style TargetType="ContextMenu">
         <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
-        <Setter Property="Padding" Value="6" />
-        <Setter Property="MinWidth" Value="180" />
+        <Setter Property="Padding" Value="5" />
+        <Setter Property="MinWidth" Value="160" />
         <Setter Property="HasDropShadow" Value="False" />
         <Setter Property="FontFamily" Value="{StaticResource TextFont}" />
         <Setter Property="FontSize" Value="12" />
         <Setter Property="SnapsToDevicePixels" Value="True" />
+        <Setter Property="TextOptions.TextFormattingMode" Value="Display" />
+        <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
                     <Border Background="{TemplateBinding Background}"
-                            CornerRadius="12"
+                            BorderBrush="#16FFFFFF"
+                            BorderThickness="1"
+                            CornerRadius="10"
                             SnapsToDevicePixels="True">
-                        <Grid>
-                            <!-- 菜单需要比表盘更高的文字对比，玻璃上再压一层薄暗面。 -->
-                            <Border Background="#6608090A"
-                                    CornerRadius="12"
-                                    IsHitTestVisible="False" />
-                            <ItemsPresenter Margin="{TemplateBinding Padding}" />
-                        </Grid>
+                        <ItemsPresenter Margin="{TemplateBinding Padding}" />
                     </Border>
                 </ControlTemplate>
             </Setter.Value>
@@ -69,64 +67,52 @@
     </Style>
 
     <Style TargetType="MenuItem">
-        <Setter Property="Foreground" Value="#BDBDC1" />
+        <Setter Property="Foreground" Value="{StaticResource InkSecondaryBrush}" />
+        <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
-                    <Border x:Name="Row" Height="30" Background="Transparent" SnapsToDevicePixels="True">
+                    <Border x:Name="Row" Height="28" Background="Transparent"
+                            Padding="12,0" SnapsToDevicePixels="True">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="24" />
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
 
-                            <!-- 可切换项保留一个刻线方孔，选中时点亮为实心方灯。 -->
-                            <Border x:Name="Socket" Grid.Column="0"
-                                    Width="4" Height="4" Margin="10,0,0,0"
-                                    BorderBrush="{StaticResource InkSecondaryBrush}" BorderThickness="1"
-                                    HorizontalAlignment="Left" VerticalAlignment="Center"
-                                    Opacity="0.55" Visibility="Collapsed" />
-                            <Rectangle x:Name="Lamp" Grid.Column="0"
-                                       Width="4" Height="4" Margin="10,0,0,0"
-                                       Fill="{StaticResource InkPrimaryBrush}"
-                                       HorizontalAlignment="Left" VerticalAlignment="Center"
-                                       Visibility="Collapsed" />
-
-                            <TextBlock x:Name="Label" Grid.Column="1"
+                            <TextBlock x:Name="Label" Grid.Column="0"
                                        Text="{TemplateBinding Header}"
                                        Foreground="{TemplateBinding Foreground}"
                                        VerticalAlignment="Center"
                                        TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="State" Grid.Column="1"
+                                       Margin="8,0,0,0"
+                                       FontFamily="{StaticResource TextFont}"
+                                       FontSize="10"
+                                       Foreground="{StaticResource InkTertiaryBrush}"
+                                       VerticalAlignment="Center"
+                                       Visibility="Collapsed" />
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsCheckable" Value="True">
-                            <Setter TargetName="Socket" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="State" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="State" Property="Text" Value="关" />
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Socket" Property="Visibility" Value="Collapsed" />
-                            <Setter TargetName="Lamp" Property="Visibility" Value="Visible" />
+                            <Setter TargetName="State" Property="Text" Value="开" />
+                            <Setter TargetName="State" Property="Foreground" Value="{StaticResource InkPrimaryBrush}" />
                             <Setter TargetName="Label" Property="Foreground" Value="#FFFFFF" />
                         </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="Row" Property="Background" Value="#10FFFFFF" />
                             <Setter TargetName="Label" Property="Foreground" Value="#FFFFFF" />
-                            <Setter TargetName="Socket" Property="Opacity" Value="1" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Label" Property="Opacity" Value="0.4" />
+                            <Setter TargetName="State" Property="Opacity" Value="0.4" />
                         </Trigger>
                     </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <Style TargetType="Separator">
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Separator">
-                    <Rectangle Height="1" Margin="8,5" Fill="#18FFFFFF" />
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

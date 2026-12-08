@@ -1,3 +1,4 @@
+using System.IO;
 using Microsoft.Win32;
 
 namespace Scaphe;
@@ -11,13 +12,21 @@ internal static class AutoStart
     {
         get
         {
-            using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunKeyPath);
-            if (key?.GetValue(ValueName) is not string value)
+            try
             {
+                using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunKeyPath);
+                if (key?.GetValue(ValueName) is not string value)
+                {
+                    return false;
+                }
+
+                return string.Equals(value.Trim('"'), Environment.ProcessPath, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+            {
+                // 注册表读取被策略拦截时按未启用展示，状态检查不得阻断启动流程。
                 return false;
             }
-
-            return string.Equals(value.Trim('"'), Environment.ProcessPath, StringComparison.OrdinalIgnoreCase);
         }
     }
 
